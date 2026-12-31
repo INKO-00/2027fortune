@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 새해 운세 자판기</title>
+<style>
+  :root { --ink:#2b1d2e; --cream:#fff6e6; --red:#d8433b; --red-d:#a92d2a; --gold:#f2b63c; --bg:#1f1a3a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; gap:14px; padding:24px 16px;
+    background:radial-gradient(circle at 50% 0,#463a7a,var(--bg) 70%); color:var(--cream);
+    font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif; word-break:keep-all; }
+  h1 { font-size:clamp(22px,6vw,30px); text-align:center; }
+  .sub { opacity:.75; font-size:14px; text-align:center; }
+  button { font:inherit; cursor:pointer; border:2px solid var(--ink); border-radius:999px; padding:10px 18px;
+    background:var(--cream); color:var(--ink); font-weight:700; }
+  button:disabled { cursor:default; opacity:.5; }
+  button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+
+  .machine { width:min(340px,100%); background:var(--red); border:4px solid var(--ink); border-radius:30px 30px 18px 18px;
+    padding:16px; box-shadow:0 14px 0 rgba(0,0,0,.25); }
+  .gate { width:min(340px,100%); background:var(--cream); color:var(--ink); border:4px solid var(--ink); border-radius:24px;
+    padding:18px; text-align:center; box-shadow:0 14px 0 rgba(0,0,0,.25); }
+  .steps { display:flex; gap:6px; list-style:none; font-size:12px; font-weight:800; }
+  .steps li { flex:1; padding:6px 2px; border-radius:999px; background:#eadfcd; }
+  .steps li.now { background:var(--gold); }
+  .steps li.done { background:#7bd389; }
+  .gate h2 { font-size:21px; margin-top:16px; }
+  .face { height:110px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:64px; }
+  .face span { display:inline-block; transition:transform .2s; }
+  .msg { min-height:3.2em; line-height:1.6; font-size:14px; margin-bottom:10px; }
+  .choices { display:flex; flex-direction:column; gap:10px; min-height:104px; justify-content:center; }
+  .choices small { font-weight:800; }
+  .choices button { padding:10px 14px; background:#fff; }
+  .choices button[aria-pressed="true"] { background:var(--gold); }
+  .choices button.go { background:var(--red); color:#fff; }
+  .face .box { width:96px; height:96px; flex:none; display:flex; align-items:center; justify-content:center;
+    border:3px solid var(--ink); border-radius:16px; background:#fff; font-size:56px; }
+  .hands { display:flex; gap:10px; justify-content:center; }
+  .choices .hands button { flex:1; min-width:0; padding:8px 0; font-size:40px; line-height:1.2; border-radius:18px; }
+  .globe { position:relative; height:240px; background:linear-gradient(160deg,#e9f7ff,#b9dcf0); border:4px solid var(--ink);
+    border-radius:20px; overflow:hidden; }
+  .globe::after { content:""; position:absolute; left:18px; top:14px; width:34px; height:90px; border-radius:20px;
+    background:rgba(255,255,255,.55); transform:rotate(14deg); }
+  .cap { position:absolute; width:54px; height:54px; border-radius:50%; border:3px solid var(--ink);
+    background:linear-gradient(var(--c) 0 48%,var(--ink) 48% 53%,#fffdf7 53%); }
+  .cap.gold { box-shadow:0 0 12px 4px #ffd94a; }
+  .claw { position:absolute; top:0; left:50%; width:0; z-index:1; }
+  .cable { width:4px; height:14px; margin-left:-2px; background:var(--ink); transition:height .6s ease-in-out; }
+  .hand { position:relative; width:46px; height:30px; margin-left:-23px; border:5px solid #6b6480; border-bottom:0;
+    border-radius:24px 24px 0 0; }
+  .hand .cap { left:-9px; top:8px; }
+  .controls { display:flex; align-items:center; justify-content:space-between; margin-top:14px; gap:12px; }
+  .grab { width:108px; height:92px; flex:none; border-radius:20px; background:var(--gold); border-width:4px;
+    font-size:22px; box-shadow:0 6px 0 var(--ink); touch-action:manipulation; }
+  .grab[data-done] { font-size:17px; padding:0; white-space:nowrap; }
+  .grab:active:not(:disabled) { transform:translateY(4px); box-shadow:0 2px 0 var(--ink); }
+  .chute { flex:1; height:92px; background:#4a1c24; border:4px solid var(--ink); border-radius:16px; display:grid; place-items:center; }
+  .prize { width:64px; height:64px; padding:0; animation:drop .7s cubic-bezier(.3,1.5,.5,1); position:relative; border-radius:50%;
+    background:linear-gradient(var(--c) 0 48%,var(--ink) 48% 53%,#fffdf7 53%); }
+  @keyframes drop { from { transform:translateY(-90px) rotate(-200deg); opacity:0; } }
+  .hint { min-height:1.5em; font-size:14px; text-align:center; }
+
+  dialog { width:min(340px,92vw); margin:auto; border:4px solid var(--ink); border-radius:20px; background:var(--cream);
+    color:var(--ink); padding:22px; text-align:center; word-break:keep-all; }
+  dialog::backdrop { background:rgba(15,10,30,.7); }
+  dialog[open] { animation:pop .45s cubic-bezier(.3,1.5,.5,1); }
+  @keyframes pop { from { transform:scale(.3) rotate(-8deg); opacity:0; } }
+  .x { position:absolute; top:8px; right:8px; width:36px; height:36px; padding:0; line-height:1; font-size:18px;
+    background:transparent; border-color:transparent; }
+  .grade { display:inline-block; background:var(--red); color:#fff; border-radius:999px; padding:3px 14px; font-weight:800; font-size:13px; }
+  .emoji { font-size:52px; margin:8px 0; }
+  dialog h2 { font-size:21px; margin-bottom:10px; }
+  dialog p { line-height:1.65; font-size:15px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; text-align:left; margin:16px 0;
+    border-top:2px dashed #c9b7a0; padding-top:14px; font-size:14px; }
+  dt { font-weight:800; color:var(--red-d); }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .row button { font-size:14px; padding:8px 14px; }
+  .mute { background:transparent; color:var(--cream); border-color:rgba(255,246,230,.4); font-size:13px; padding:6px 14px; }
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🐑 2027 운세 자판기</h1>
+    <p class="sub">정미년 붉은 양의 해, 믿거나 말거나</p>
+  </header>
+
+  <section class="gate" id="gate">
+    <ol class="steps"><li>①<br>가위바위보</li><li>②<br>참참참</li><li>③<br>제로게임</li></ol>
+    <h2 id="gtitle"></h2>
+    <div class="face" id="face"></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div class="choices" id="choices"></div>
+  </section>
+
+  <main class="machine" id="machine" hidden>
+    <div class="globe" id="globe" aria-hidden="true">
+      <div class="claw" id="claw"><div class="cable" id="cable"></div><div class="hand" id="hand"></div></div>
+    </div>
+    <div class="controls">
+      <button class="grab" id="grab">잡기!</button>
+      <div class="chute" id="chute"></div>
+    </div>
+  </main>
+
+  <p class="hint" id="hint" aria-live="polite" hidden>집게가 캡슐 위에 올 때 잡기!를 누르세요</p>
+  <button class="mute" id="mute" aria-pressed="false">🔊 소리 켜짐</button>
+
+  <dialog id="paper" aria-labelledby="title">
+    <button class="x" id="x" aria-label="닫기">✕</button>
+    <span class="grade" id="grade"></span>
+    <div class="emoji" id="emoji"></div>
+    <h2 id="title"></h2>
+    <p id="text"></p>
+    <dl>
+      <dt>행운템</dt><dd id="item"></dd>
+      <dt>행운색</dt><dd id="color"></dd>
+      <dt>행운수</dt><dd id="num"></dd>
+      <dt>조심할 것</dt><dd id="warn"></dd>
+    </dl>
+    <div class="row">
+      <button id="copy">복사하기</button>
+      <button id="close">처음부터 다시</button>
+    </div>
+  </dialog>
+
+<script>
+const FORTUNES = [
+  ["대박","🛗","엘리베이터의 총애","올해는 당신이 버튼을 누르기도 전에 엘리베이터가 도착합니다. 아낀 시간은 모아두면 꽤 큽니다."],
+  ["대박","🍗","닭다리 수호성","치킨을 시키면 마지막 닭다리가 자연스럽게 당신 앞에 옵니다. 사양하지 마세요."],
+  ["대박","💸","겨울옷의 보답","작년에 넣어둔 외투 주머니에서 지폐가 나옵니다. 과거의 당신에게 감사하세요."],
+  ["대박","✅","한 번에 통과","큰마음 먹고 낸 결과물이 수정 요청 없이 통과됩니다. 놀란 티는 내지 마세요."],
+  ["길","🌱","식물과의 화해","올해 들인 화분은 살아남습니다. 물을 너무 자주 주지만 않는다면요."],
+  ["길","🚌","눈앞의 버스","정류장에 닿는 순간 버스가 옵니다. 다만 타려던 번호인지는 꼭 확인하세요."],
+  ["길","📚","완독의 해","사놓고 안 읽은 책 한 권을 끝까지 읽습니다. 그리고 두 권을 더 삽니다."],
+  ["길","🤝","뜻밖의 안부","오래 연락 못 한 사람에게서 먼저 메시지가 옵니다. 답장은 미루지 마세요."],
+  ["길","🛌","꿀잠 주간","알람보다 먼저 개운하게 눈이 떠지는 날이 찾아옵니다. 다시 자면 효과가 사라집니다."],
+  ["소길","🧦","양말의 귀환","잃어버린 양말 한 짝이 돌아옵니다. 남은 짝을 이미 버렸을 수 있습니다."],
+  ["소길","🍜","물 조절의 달인","라면 물을 눈대중으로 맞춰도 완벽합니다. 올해의 재능은 여기에 씁니다."],
+  ["소길","🔋","배터리 18%","아슬아슬한 순간이 많지만 꺼지지는 않습니다. 사람도 휴대폰도 충전은 미리."],
+  ["소길","☔","우산의 선견지명","챙긴 날은 비가 안 오고, 비가 안 오니 기분이 좋습니다. 그걸로 충분합니다."],
+  ["평","🥄","숟가락 먼저","식당에서 수저를 놓는 역할을 자주 맡습니다. 그만큼 반찬도 먼저 집게 됩니다."],
+  ["평","📱","찾던 건 손에","휴대폰을 들고 휴대폰을 찾는 일이 생깁니다. 조용히 넘어가면 아무도 모릅니다."],
+  ["평","🐑","양처럼 느긋하게","특별한 일 없이 잔잔한 흐름입니다. 무탈함도 실력입니다."]
+];
+const ITEMS = ["줄 안 꼬이는 이어폰","따뜻한 보리차","손에 익은 볼펜","폭신한 수면양말","귤 두 개","접이식 장바구니","립밤","작은 메모지"];
+const COLORS = ["다홍","귤색","연두","하늘색","크림색","자두색","겨자색","남색"];
+const WARNS = ["새벽의 장바구니","'5분만 더'","전체 답장 버튼","뜨거운 첫 국물","충전 안 된 이어폰","월요일의 과한 의욕","문 앞에 둔 택배 잊기"];
+const CAPS = ["#ff7a70","#ffc44d","#7bd389","#6fb7ff","#c59bff","#ff9ec4"];
+
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let muted = false, audio, last = -1, current;
+
+const sleep = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 150) : ms));
+// 아래 두 줄은 장식, 마지막 다섯 개가 잡을 수 있는 캡슐: [left(%), bottom(px)]
+const PILE = [[2,0],[20,0],[39,0],[58,0],[77,0],[10,30],[30,32],[50,30],[69,32],[2,66],[22,72],[42,68],[62,73],[80,66]];
+let targets = [], x = 0.5, dir = 1, moving = false, luck = "any", prizeColor;
+
+function fill() {
+  $("globe").querySelectorAll(".cap").forEach(c => c.remove());
+  const gold = 9 + Math.floor(Math.random() * 5);
+  targets = PILE.map(([left, bottom], i) => {
+    const c = document.createElement("i");
+    c.className = "cap" + (i === gold ? " gold" : "");
+    c.style.cssText = `left:${left}%;bottom:${bottom}px;--c:${i === gold ? "#ffd02e" : CAPS[i % CAPS.length]}`;
+    $("globe").append(c);
+    return c;
+  }).slice(9);
+}
+fill();
+
+// 집게 좌우 이동 (x: 0~1)
+const place = () => $("claw").style.left = `${28 + x * ($("globe").clientWidth - 56)}px`;
+let prev;
+requestAnimationFrame(function tick(now) {
+  if (moving) {
+    x += dir * Math.min(now - (prev ?? now), 50) / 1500;
+    if (x >= 1) { x = 1; dir = -1; }
+    if (x <= 0) { x = 0; dir = 1; }
+    place();
+  }
+  prev = now;
+  requestAnimationFrame(tick);
+});
+
+function beep(freq, at = 0, len = .08, type = "square") {
+  if (muted) return;
+  audio ||= new AudioContext();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(.05, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + len);
+}
+
+$("grab").onclick = async () => {
+  if ($("grab").dataset.done) return startGate();
+  if (!moving) return;
+  moving = false;
+  $("grab").disabled = true;
+  $("chute").replaceChildren();
+  const cx = $("claw").offsetLeft;
+  const center = c => c.offsetLeft + c.offsetWidth / 2;
+  const near = targets.reduce((a, b) => Math.abs(center(b) - cx) < Math.abs(center(a) - cx) ? b : a);
+  const off = Math.abs(center(near) - cx);
+  const gold = near.classList.contains("gold");
+  const hit = off <= (gold ? 10 : 15);
+  const depth = Math.max(14, near.offsetTop - 20);
+
+  $("hint").textContent = "지이잉…";
+  for (let i = 0; i < 5; i++) beep(160 + i * 20, i * .12, .08);
+  $("cable").style.height = `${depth}px`;
+  await sleep(650);
+  if (hit) $("hand").append(near);
+  if (hit) near.style.cssText = `--c:${near.style.getPropertyValue("--c")}`;
+  beep(hit ? 600 : 110, 0, .15);
+  $("cable").style.height = "14px";
+  await sleep(700);
+
+  if (!hit) {
+    $("hint").textContent = "헛손질! 기회가 날아갔어요…";
+    await sleep(1600);
+    startGate("집게를 놓쳤어요. 기회는 다시 따내야 해요.");
+    return;
+  }
+  luck = gold ? "gold" : off <= 5 ? "perfect" : "any";
+  prizeColor = near.style.getPropertyValue("--c");
+  near.remove();
+  dispense();
+};
+
+function dispense() {
+  const prize = document.createElement("button");
+  prize.className = "prize";
+  prize.style.setProperty("--c", prizeColor);
+  prize.setAttribute("aria-label", "캡슐 열기");
+  prize.onclick = open;
+  $("chute").append(prize);
+  $("hint").textContent = (luck === "gold" ? "✨ 금색 캡슐! " : luck === "perfect" ? "🎯 정확히 잡았어요! " : "잡았다! ") + "눌러서 열어보세요";
+  beep(220, .35, .12, "triangle");
+  prize.focus();
+}
+
+function open() {
+  // 금색은 대박, 정확히 잡으면 대박이나 길
+  const ok = { gold:["대박"], perfect:["대박","길"] }[luck];
+  let i;
+  do i = Math.floor(Math.random() * FORTUNES.length); while (i === last || (ok && !ok.includes(FORTUNES[i][0])));
+  last = i;
+  const [grade, emoji, title, text] = FORTUNES[i];
+  current = { grade, emoji, title, text, item: pick(ITEMS), color: pick(COLORS),
+    num: 1 + Math.floor(Math.random()*45), warn: pick(WARNS) };
+  for (const k in current) $(k).textContent = current[k];
+  $("copy").textContent = "복사하기";
+  $("chute").replaceChildren();
+  $("hint").textContent = "한 번 더 뽑아볼까요?";
+  $("paper").returnValue = "";
+  $("paper").showModal();
+  [523,659,784,1047].forEach((f, n) => beep(f, n * .09, .18, "triangle"));
+}
+
+$("close").onclick = () => $("paper").close("restart");
+$("x").onclick = () => $("paper").close();
+// 팝업 바깥(어두운 부분)을 눌러도 닫힌다
+$("paper").onclick = e => {
+  const r = $("paper").getBoundingClientRect();
+  if (e.target === $("paper") && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom))
+    $("paper").close();
+};
+$("paper").onclose = () => {
+  if ($("paper").returnValue === "restart") return startGate();
+  // 닫기만 한 경우: 캡슐을 남겨 같은 운세를 다시 볼 수 있게 한다
+  const again = document.createElement("button");
+  again.className = "prize";
+  again.style.setProperty("--c", prizeColor);
+  again.setAttribute("aria-label", "운세 다시 보기");
+  again.onclick = () => { $("paper").returnValue = ""; $("paper").showModal(); $("chute").replaceChildren(); };
+  $("chute").replaceChildren(again);
+  $("hint").textContent = "캡슐을 누르면 운세를 다시 볼 수 있어요";
+  $("grab").textContent = "처음부터";
+  $("grab").dataset.done = "1";
+  $("grab").disabled = false;
+};
+$("copy").onclick = async () => {
+  const c = current;
+  const msg = `🐑 2027 운세 자판기 [${c.grade}]\n${c.emoji} ${c.title}\n${c.text}\n` +
+    `행운템: ${c.item} / 행운색: ${c.color} / 행운수: ${c.num}\n조심할 것: ${c.warn}`;
+  try { await navigator.clipboard.writeText(msg); $("copy").textContent = "복사 완료!"; }
+  catch { $("copy").textContent = "복사가 막혀 있어요"; }
+};
+$("mute").onclick = () => {
+  muted = !muted;
+  $("mute").setAttribute("aria-pressed", muted);
+  $("mute").textContent = muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐";
+};
+
+// ── 관문: 가위바위보 → 참참참 → 제로게임 ──
+const rand = n => Math.floor(Math.random() * n);
+
+function show(step, title, face, msg, ...rows) {
+  document.querySelectorAll(".steps li").forEach((li, i) => li.className = i < step ? "done" : i === step ? "now" : "");
+  $("gtitle").textContent = title;
+  $("face").innerHTML = face;
+  $("msg").textContent = msg;
+  $("choices").replaceChildren(...rows);
+}
+function button(label, onclick, cls = "") {
+  const b = document.createElement("button");
+  b.textContent = label; b.className = cls; b.onclick = onclick;
+  return b;
+}
+function row(...items) {
+  const d = document.createElement("div");
+  d.className = "row"; d.append(...items);
+  return d;
+}
+function lose(step, face, msg) {
+  beep(110, 0, .4);
+  show(step, "탈락!", face, msg, row(button("처음부터 다시", () => startGate(), "go")));
+}
+function win(step, face, msg, next) {
+  beep(660, 0, .12, "triangle"); beep(880, .1, .2, "triangle");
+  show(step + 1, "승리!", face, msg, row(button(step < 2 ? "다음 스테이지" : "뽑기 하러 가기", next, "go")));
+}
+
+function startGate(msg = "세 판을 내리 이겨야 뽑기 기회 한 번을 얻어요.") {
+  moving = false;
+  $("machine").hidden = $("hint").hidden = true;
+  $("gate").hidden = false;
+  rps(msg);
+}
+
+const HANDS = [["✌️","가위"], ["✊","바위"], ["🖐️","보"]];
+let comHand = 1; // 컴퓨터 칸은 직전에 낸 손을 그대로 둔다 (처음엔 바위)
+function rps(msg) {
+  const buttons = HANDS.map(([icon, name], me) => {
+    const btn = button(icon, async () => {
+      buttons.forEach(x => x.disabled = true);
+      $("myhand").textContent = icon;
+      $("msg").textContent = "가위… 바위… 보!";
+      await sleep(700);
+      comHand = rand(3);
+      $("comhand").textContent = HANDS[comHand][0];
+      const diff = (me - comHand + 3) % 3;
+      if (diff === 1) {
+        beep(660, 0, .12, "triangle"); beep(880, .1, .2, "triangle");
+        $("msg").textContent = "이겼어요! 다음 스테이지로 넘어가요.";
+        await sleep(1200);
+        cham();
+      } else {
+        if (diff === 2) beep(110, 0, .4);
+        $("msg").textContent = diff === 0 ? "비겼어요, 다시!" : "졌어요, 다시!";
+        buttons.forEach(x => x.disabled = false);
+      }
+    });
+    btn.setAttribute("aria-label", name);
+    return btn;
+  });
+  const hands = row(...buttons);
+  hands.className = "hands";
+  show(0, "가위바위보", `<span class="box" id="myhand"></span><span class="box" id="comhand">${HANDS[comHand][0]}</span>`, msg, hands);
+}
+
+const DIRS = [["👈","왼쪽"], ["👉","오른쪽"]];
+// 정면을 보는 양 얼굴
+const FRONT = `<svg width="86" height="86" viewBox="0 0 100 100" role="img" aria-label="정면을 보는 양">
+  <g fill="#e6e0f2"><circle cx="50" cy="22" r="17"/><circle cx="29" cy="30" r="16"/><circle cx="71" cy="30" r="16"/>
+    <circle cx="21" cy="50" r="15"/><circle cx="79" cy="50" r="15"/><circle cx="28" cy="70" r="15"/>
+    <circle cx="72" cy="70" r="15"/><circle cx="50" cy="76" r="17"/><circle cx="50" cy="49" r="30"/></g>
+  <g fill="#c98d5e"><ellipse cx="18" cy="45" rx="13" ry="7" transform="rotate(-22 18 45)"/>
+    <ellipse cx="82" cy="45" rx="13" ry="7" transform="rotate(22 82 45)"/><ellipse cx="50" cy="55" rx="22" ry="27"/></g>
+  <g fill="#f3eefb"><circle cx="39" cy="31" r="9"/><circle cx="50" cy="27" r="10"/><circle cx="61" cy="31" r="9"/></g>
+  <g fill="#2b1d2e"><circle cx="41" cy="51" r="4"/><circle cx="59" cy="51" r="4"/></g>
+  <path d="M45 66 L50 70 L55 66 M50 70 V74" fill="none" stroke="#2b1d2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+function cham() {
+  show(1, "참참참", FRONT, "손가락으로 가리킬 방향을 고르세요. 컴퓨터가 같은 쪽을 보면 승리!",
+    row(...DIRS.map(([icon, name], me) => button(`${icon} ${name}`, async () => {
+      show(1, "참참참", FRONT, "참… 참… 참!");
+      await sleep(900);
+      const com = rand(2);
+      const face = `<span role="img" aria-label="${DIRS[com][1]}을 보는 양"${com ? ' style="transform:scaleX(-1)"' : ""}>🐑</span>`;
+      if (me === com) win(1, face, "", () => zero());
+      else lose(1, face, "");
+    }))));
+}
+
+// 맞댄 두 주먹. n개만큼 왼쪽 주먹부터 엄지를 세운다
+function fists(n, who) {
+  const fist = up => (up ? '<rect x="30" y="10" width="15" height="40" rx="7.5"/>' : "") +
+    '<rect x="8" y="38" width="41" height="38" rx="13"/><path d="M33 51H49M33 63H49" fill="none"/>' +
+    (up ? "" : '<rect x="22" y="35" width="25" height="11" rx="5.5"/>');
+  return `<svg width="104" height="88" viewBox="0 0 100 85" role="img" aria-label="${who} 엄지 ${n}개"
+    fill="#ffc83d" stroke="#2b1d2e" stroke-width="3" stroke-linecap="round">
+    <g>${fist(n >= 1)}</g><g transform="matrix(-1 0 0 1 100 0)">${fist(n >= 2)}</g></svg>`;
+}
+
+function zero() {
+  let thumbs, call;
+  const face = (mine, com) => `<span id="mine">${fists(mine, "나")}</span><span>${fists(com, "컴퓨터")}</span>`;
+  const go = button("제로게임, 외치기!", async () => {
+    show(2, "제로게임", face(thumbs, 0), "제로게임…!");
+    await sleep(900);
+    const com = rand(3);
+    if (call === thumbs + com) win(2, face(thumbs, com), "", play);
+    else {
+      beep(110, 0, .4);
+      show(2, "실패", face(thumbs, com), "", row(button("처음으로", () => startGate(), "go")));
+    }
+  }, "go");
+  go.disabled = true;
+
+  const picker = (label, count, set) => {
+    const buttons = Array.from({ length: count }, (_, n) => button(String(n), () => {
+      set(n);
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === n));
+      go.disabled = thumbs === undefined || call === undefined;
+    }));
+    const title = document.createElement("small");
+    title.textContent = label;
+    const box = document.createElement("div");
+    box.append(title, row(...buttons));
+    return box;
+  };
+
+  show(2, "제로게임", face(0, 0), "엄지를 들고 숫자를 외치세요. 둘의 엄지 합을 맞히면 승리!",
+    picker("내가 들 엄지", 3, n => { thumbs = n; $("mine").innerHTML = fists(n, "나"); }),
+    picker("외칠 숫자", 5, n => call = n),
+    row(go));
+}
+
+function play() {
+  $("gate").hidden = true;
+  $("machine").hidden = $("hint").hidden = false;
+  fill();
+  moving = true;
+  $("chute").replaceChildren();
+  delete $("grab").dataset.done;
+  $("grab").textContent = "잡기!";
+  $("grab").disabled = false;
+  $("hint").textContent = "기회는 딱 한 번! 캡슐 위에서 잡기!를 누르세요";
+  $("grab").focus();
+}
+
+startGate();
+</script>
+</body>
+</html>
